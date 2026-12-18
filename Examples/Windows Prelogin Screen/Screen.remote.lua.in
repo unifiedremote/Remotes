@@ -1,0 +1,100 @@
+-- Keep Unified.Screen's native client protocol and stock native path on Default.
+local screen,mouse,fs,server=libs.screen,libs.mouse,libs.fs,libs.server;
+local root="__DATA_ROOT__";
+local last_key,last_route,last_read,last_wake=nil,nil,0,0;
+local cached=nil;
+local function now()
+    local t=libs.data.timestamp();
+    if t<100000000000 then t=t*1000; end
+    return t;
+end
+local function info(force)
+    local t=now();
+    -- This server's Lua timestamp has one-second resolution. Cache only the
+    -- normal desktop; read every secure-desktop request to keep the 4 Hz feed.
+    if not force and cached and cached.desktop~="Winlogon" and t-last_read<1000 then return cached; end
+    last_read=t; cached=nil;
+    local path=fs.combine(root,"native-status.txt");
+    local ok,text=pcall(fs.read,path);
+    if not ok or type(text)~="string" then return nil; end
+    local stamp=tonumber(string.match(text,"^(%d+) "));
+    local w,h=string.match(text," image=(%d+)x(%d+)");
+    local desktop=string.match(text," desktop=(%S+)");
+    local key=string.match(text," key=(%x+)");
+    local cx,cy=string.match(text," cursor=(%-?%d+),(%-?%d+)");
+    if not stamp or math.abs(t-stamp)>5000 or not w or not h or not key or #key~=64 then return nil; end
+    if not string.find(text," OK ",1,true) then return nil; end
+    w,h=tonumber(w),tonumber(h);
+    if w<1 or h<1 or w*h>16000000 then return nil; end
+    local path=fs.combine(root,"frame-native.jpg");
+    if not fs.exists(path) then return nil; end
+    cached={w=w,h=h,desktop=desktop,key=key,cx=tonumber(cx),cy=tonumber(cy),path=path};
+    return cached;
+end
+local function wake()
+    local t=now();
+    if t-last_wake>=750 then
+        last_wake=t;
+        pcall(fs.write,fs.combine(root,"viewer\\active.txt"),tostring(t));
+    end
+end
+local function cursor(monitor,frame,bridge)
+    if bridge and frame and frame.cx and frame.cx>=0 and frame.cy and frame.cy>=0 then return frame.cx,frame.cy; end
+    local ok,x,y=pcall(mouse.position,monitor);
+    if ok and type(x)=="number" and type(y)=="number" then return x,y; end
+    return 0,0;
+end
+local function publish_bridge(frame,update,monitor)
+    wake();
+    if not frame then return false; end
+    local changed=not (update==true or update==1) or frame.key~=last_key or last_route~="system";
+    local payload={id="back",x=0,y=0,w=frame.w,h=frame.h};
+    if changed then payload.image=frame.path; end
+    local cx,cy=cursor(monitor,frame,true);
+    server.update(payload,{id="cursor",x=cx,y=cy});
+    last_key=frame.key;
+    if last_route~="system" then print("Native Screen backend: SYSTEM JPEG"); end
+    last_route="system";
+    return true;
+end
+events.focus=function()
+    last_key=nil; last_route=nil; last_read=0;
+    local frame=info(true);
+    local ok,count=pcall(screen.monitors);
+    if not ok then count=0; end
+    if type(count)=="number" and count<1 then count=1; wake(); end
+    if frame and frame.desktop=="Winlogon" then
+        wake();
+        if type(count)=="number" then count=1; end
+    end
+    server.update({id="monitors",index=count});
+end;
+actions.update=function(x,y,w,h,update,monitor)
+    local frame=info(false);
+    if frame and frame.desktop=="Winlogon" and publish_bridge(frame,update,monitor) then return; end
+    local force_update=update;
+    if last_route~="native" then force_update=false; end
+    local ok,res=pcall(screen.capture,x,y,w,h,force_update,monitor);
+    if not ok or not res then
+        if publish_bridge(frame,update,monitor) then return; end
+        server.update({id="back",x=0,y=0,w=0,h=0});
+        return;
+    end
+    local cx,cy=cursor(monitor,nil,false);
+    server.update({id="back",x=res.x,y=res.y,w=res.w,h=res.h,image=res.image},
+                  {id="cursor",x=cx,y=cy});
+    if last_route~="native" then print("Native Screen backend: stock capture"); end
+    last_route="native"; last_key=nil;
+end;
+-- Diagnostic actions have no input side effects and are not added to the native UI.
+actions.probe=function() actions.update(0,0,400,300,false,0); end;
+actions.probe_bridge=function()
+    assert(publish_bridge(info(true),false,0),"SYSTEM frame unavailable");
+end;
+actions.probe_info=function()
+    local ok,text=pcall(fs.read,fs.combine(root,"native-status.txt"));
+    local stamp=ok and tonumber(string.match(text,"^(%d+) ")) or nil;
+    local frame=info(true);
+    print("Native Screen diagnostics: lua_time=" .. tostring(now()) .. "; frame_time=" .. tostring(stamp) .. "; parsed=" .. tostring(frame~=nil));
+    server.update({id="backend_info",text=frame and "SYSTEM metadata valid" or "SYSTEM metadata unavailable"});
+end;
