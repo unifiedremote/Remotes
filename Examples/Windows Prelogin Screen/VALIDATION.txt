@@ -1,0 +1,42 @@
+VALIDATION - 2026-12-18
+
+User-reported, not an automated human approval:
+- Windows 11 26H2 build 26300.10251, Unified Remote Server 3.13.0.2501, iPhone.
+- Normal desktop, locked desktop and actual restart before first sign-in work.
+- Pre-logon capture is slower but useful.
+- Unlock, close/reopen the iPhone app, reopen Screen: normal fast capture returns.
+- Exact iPhone app version, measured frame rate and latency were not recorded.
+
+Observed package checks:
+- C# x64 compilation using Windows .NET Framework compiler.
+- Synthetic GDI copy, x64 structures, PNG/JPEG memory roundtrips.
+- Non-SYSTEM --broker and --worker calls reject their execution context.
+- PowerShell package scripts parse; fixture install expands the data path.
+- Reinstall, changed stock script, later edits and corrupt backups are refused.
+- Original Screen bytes are restored exactly; repeated restore is harmless.
+- Ownership marker accepted; internal/ancestor junctions rejected.
+- Twelve synthetic Lua routing tests pass under Lua 5.1 (Lupa 2.9 runner):
+  normal native path, secure JPEG/cursor, unchanged/changed frames, unlock route,
+  refocus, timestamp units, stale/future/malformed/oversized/missing metadata or
+  image, native failure fallback, missing native monitor enumeration.
+  These mock libs.*; they do not prove end-to-end client or Windows behavior.
+- C# and Lua sources match those of the deployed prototype; runtime not replaced.
+
+Earlier on-device protocol checks decoded native and SYSTEM 1920x1080 images.
+The latest local HTTP probe was incomplete (connection reset/no action response).
+Direct current JPEG output was independently decoded as 1920x1080 with fresh
+metadata. This does not turn the incomplete HTTP probe into a passed test.
+The non-elevated caller could not inspect the privileged task; the historical
+task export and running broker/worker processes are separate evidence.
+
+Not tested/claimed by this package suite:
+- New Setup.ps1 elevation, ACL/task creation and full uninstall in a clean VM.
+  The shared adapter install/rollback operations are tested with temporary files;
+  these tests do not create a real task or change the installed program.
+- Automatic cold-boot/secure-desktop interaction, seamless iPhone transition,
+  every native input gesture, multi-monitor pre-login, broad RDP/Windows/GPU
+  coverage, measured performance, race/fault injection, security audit or CI pass.
+
+The working deployment was not reinstalled, locked, rebooted or disconnected to
+test packaging. A release must retest any changed runtime; the reported cold-boot
+success belongs to the source version preserved here, not to an arbitrary update.

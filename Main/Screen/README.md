@@ -13,5 +13,9 @@ This is still an early version, so some advanced features are lacking, such as:
 <img src="ignore/screen2.png" width="200" />
 
 ## Support
+An opt-in [Windows pre-sign-in capture example](../../Examples/Windows%20Prelogin%20Screen/README.txt)
+preserves the native Screen interface using a SYSTEM companion. It is an experimental
+integration example; review its security notes and validation limits before use.
+
 Developed and maintained by **Unified Remote**  
 https://www.unifiedremote.com/help
